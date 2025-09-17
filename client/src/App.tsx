@@ -1,35 +1,75 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import { useState } from "react";
+import type { QuizItem } from "@/types";
+import { generateQuiz } from "@/api";
+import InputScreen from "@/screens/InputScreen";
+import QuizScreen from "@/screens/QuizScreen";
+import ResultScreen from "@/screens/ResultScreen";
+
+type Stage = "input" | "quiz" | "result";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [stage, setStage] = useState<Stage>("input");
+  const [loading, setLoading] = useState(false);
+  const [quiz, setQuiz] = useState<QuizItem[]>([]);
+  const [answers, setAnswers] = useState<Record<number, number | undefined>>(
+    {}
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleStart({ text, file }: { text?: string; file?: File }) {
+    try {
+      setError(null);
+      setLoading(true);
+      const data = await generateQuiz({ text, file });
+      setQuiz(data);
+      setAnswers({});
+      setStage("quiz");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Ошибка генерации квиза");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function setAnswer(id: number, optionIndex: number) {
+    setAnswers((prev) => ({ ...prev, [id]: optionIndex }));
+  }
+
+  function handleFinish() {
+    setStage("result");
+  }
+
+  function restart() {
+    setStage("input");
+    setQuiz([]);
+    setAnswers({});
+    setError(null);
+  }
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    <div className="min-h-full min-w-full bg-background text-foreground flex flex-col items-center justify-center">
+      {stage === "input" && (
+        <InputScreen onStart={handleStart} loading={loading} />
+      )}
+      {stage === "quiz" && (
+        <QuizScreen
+          quiz={quiz}
+          answers={answers}
+          setAnswer={setAnswer}
+          onFinish={handleFinish}
+        />
+      )}
+      {stage === "result" && (
+        <ResultScreen quiz={quiz} answers={answers} onRestart={restart} />
+      )}
+
+      {error && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-red-600 text-white px-3 py-2 rounded shadow">
+          {error}
+        </div>
+      )}
+    </div>
+  );
 }
 
-export default App
+export default App;
